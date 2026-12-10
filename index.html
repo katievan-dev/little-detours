@@ -439,6 +439,7 @@ html.calm .poster.ready-dest .poster-go{animation:none}
 .spares li>button{padding:6px 0;border-bottom:1px dashed var(--line);border-radius:0}
 .poster-list.spares{grid-template-columns:1fr}
 .sp-meta{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font:20px/1 var(--hand)}.sp-meta small{font:12px var(--body);color:var(--muted);margin-top:4px}
+.bids .pts.down{color:#b5483c}.au-tip{margin:6px 2px 0;font-size:12.5px;line-height:1.35;opacity:.7}
 .bid-now{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px;padding:10px 14px;border:2px solid #3d372f;border-radius:var(--wobble2);background:#fff3c4}
 .bid-now small{font:18px var(--hand);color:#5a5246}.bid-now span{display:flex;align-items:center;gap:6px}.bid-now b{font:34px/1 var(--hand);font-weight:400}
 .bid-now.bump{animation:bump .45s ease}
@@ -666,7 +667,7 @@ html.calm .card .inner{transition-duration:.3s}
     <p class="home-sub" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between">Sound &amp; vibration <span style="display:flex"><button class="icon-btn sound-btn"></button><button class="icon-btn help-btn hand" style="font-size:22px" aria-label="How to play">?</button></span></p>
     <p class="home-sub" style="margin:0;display:flex;align-items:center;justify-content:space-between">Animations <button class="motion-btn" id="motion-btn"></button></p>
     <p class="home-sub" id="motion-note" style="margin:4px 0 0;font-size:13px"></p>
-    <p class="app-version">Version 4.6 · 2 Dec 2026</p>
+    <p class="app-version">Version 4.7 · 3 Dec 2026</p>
   </section>
 
   <section class="screen" id="map" hidden>
@@ -2107,27 +2108,39 @@ function startAuction(k) {
   ov.innerHTML = `<div class="note auction" role="dialog" aria-modal="true" aria-labelledby="au-title"><span class="tape" aria-hidden="true"></span>
     <div class="note-head"><div class="note-art tier-art t-${TIERS[tierOf(k)].id}">${paint(k)}</div><div><p class="nat" lang="${langOf(k)}" id="au-title">${LABEL[k][0]}</p><p class="en">${LABEL[k][1]}</p>${tierTag(k)}</div></div>
     ${lastOne ? '<p class="last-warn">This is your only one. Selling it removes it from your passport and journal until you collect it again.</p>' : ''}
-    <div class="bid-now"><small>Best offer</small><span>${COIN}<b id="best">—</b></span></div>
+    <div class="bid-now"><small id="best-lbl">Current offer</small><span>${COIN}<b id="best">—</b></span></div>
     <ul class="bids" id="bids" aria-live="polite"><li class="waiting hand">Collectors are taking a look…</li></ul>
+    <p class="au-tip">Offers go up and down. You can only accept the latest one, and collectors leave if you wait too long.</p>
     <div class="au-actions"><button class="btn primary" id="accept" disabled>Waiting for offers</button><button class="btn ghost" id="keep">Keep it</button></div></div>`;
   ov.hidden = false; requestAnimationFrame(() => ov.classList.add('in'));
-  let price = Math.round(base * (.8 + Math.random() * .2)), t = 900;
+  // Haggling: offers open low, wander up and down, and only the latest one can be accepted
+  let price = Math.max(1, Math.round(base * (.5 + Math.random() * .2))), t = 900;
+  const cap = Math.max(2, Math.round(base * 1.25)), floor = Math.max(1, Math.round(base * .4));
   for (let i = 0; i < nBids; i++) {
     t += 1500 + Math.random() * 1500;
-    const c = bidders[i % bidders.length];
-    price = Math.max(price + 1, Math.round(price * (1.06 + Math.random() * .14)));
-    const offer = price;
+    const c = bidders[i % bidders.length], prev = price;
+    const up = i === 0 || Math.random() < .62;
+    price = up ? Math.min(cap, Math.max(price + 1, Math.round(price * (1.08 + Math.random() * .2))))
+               : Math.max(floor, Math.min(price - 1, Math.round(price * (.78 + Math.random() * .14))));
+    const offer = price, down = i > 0 && offer < prev;
     run.timers.push(setTimeout(() => {
       if (auction !== run || run.done) return;
       run.best = offer; run.who = c;
       const w = $('#bids .waiting'); if (w) w.remove();
-      $('#bids').insertAdjacentHTML('afterbegin', `<li class="bid">${`<span class="avatar">${paint(c[2], 'flat')}</span>`}<span class="who-col"><b>${c[0]}</b><small>${c[1]}</small></span><span class="pts">${offer}</span></li>`);
+      $('#bids').insertAdjacentHTML('afterbegin', `<li class="bid">${`<span class="avatar">${paint(c[2], 'flat')}</span>`}<span class="who-col"><b>${c[0]}</b><small>${c[1]}</small></span><span class="pts${down ? ' down' : ''}">${down ? '▼ ' : i ? '▲ ' : ''}${offer}</span></li>`);
       $('#best').textContent = offer; $('.bid-now').classList.remove('bump'); void $('.bid-now').offsetWidth; $('.bid-now').classList.add('bump');
       note(700 + i * 40, 0, .12, .014);
       const ac = $('#accept'); ac.disabled = false; ac.textContent = `Accept ${offer} coins`;
     }, t));
   }
-  run.timers.push(setTimeout(() => { if (auction === run && !run.done && run.who) $('#bids').insertAdjacentHTML('afterbegin', `<li class="settled hand">Offers have settled. ${run.who[0]}’s ${run.best} is the best.</li>`); }, t + 1800));
+  run.timers.push(setTimeout(() => { if (auction === run && !run.done && run.who) { $('#bids').insertAdjacentHTML('afterbegin', `<li class="settled hand">Last call! ${run.who[0]} is about to leave.</li>`); $('#best-lbl').textContent = 'Last call'; } }, t + 1500));
+  run.timers.push(setTimeout(() => {
+    if (auction !== run || run.done) return;
+    run.best = 0; run.who = null;
+    $('#bids').insertAdjacentHTML('afterbegin', '<li class="settled hand">The collectors have left. Try again when you are ready.</li>');
+    $('#best').textContent = '—'; $('#best-lbl').textContent = 'No offers';
+    const ac = $('#accept'); ac.disabled = true; ac.textContent = 'Collectors left';
+  }, t + 6500));
   const end = () => { run.done = true; run.timers.forEach(clearTimeout); auction = null; const o = $('#challenge'); o.classList.remove('in'); setTimeout(() => { o.hidden = true; o.innerHTML = ''; }, 220); };
   $('#keep').onclick = () => { end(); renderMarket(); };
   $('#accept').onclick = () => {
