@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#fbf7ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#24262b" media="(prefers-color-scheme: dark)">
 <title>Culture Match - Travel Memory</title>
+<meta name="claude:search" content="Culture Match - Travel Memory is a calm memory matching game. You flip hand-drawn souvenir cards to find pairs, answer bonus culture questions, travel stop by stop through nine countries, collect passport stamps, sell souvenirs for flight coins and dress up a traveler. It has a warm paper sketchbook look. Also known as a pairs, concentration or card-matching travel game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&display=swap" rel="stylesheet">
@@ -636,6 +637,13 @@ html.calm .card .inner{transition-duration:.3s}
 @media (min-width:520px){.app{border-left:1.5px dashed var(--line);border-right:1.5px dashed var(--line)}}
 @media (max-height:620px){.hud{height:56px}.avatar{width:40px;height:40px}}
 </style>
+<script>
+if (/^https?:$/.test(location.protocol) && !/claude\.ai$|claudeusercontent\.com$/.test(location.hostname)) {
+  const add = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l); };
+  add('manifest', '/manifest.json'); add('icon', '/icons/icon-192.png'); add('apple-touch-icon', '/icons/icon-192.png');
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+</script>
 </head>
 <body data-theme="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -667,7 +675,7 @@ html.calm .card .inner{transition-duration:.3s}
     <p class="home-sub" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between">Sound &amp; vibration <span style="display:flex"><button class="icon-btn sound-btn"></button><button class="icon-btn help-btn hand" style="font-size:22px" aria-label="How to play">?</button></span></p>
     <p class="home-sub" style="margin:0;display:flex;align-items:center;justify-content:space-between">Animations <button class="motion-btn" id="motion-btn"></button></p>
     <p class="home-sub" id="motion-note" style="margin:4px 0 0;font-size:13px"></p>
-    <p class="app-version">Version 4.7 · 3 Dec 2026</p>
+    <p class="app-version">Version 4.8 · 11 Dec 2026</p>
   </section>
 
   <section class="screen" id="map" hidden>
@@ -1099,7 +1107,7 @@ const persist = () => store('ld2', S);
 // Stop 7 (index 6) is "Free wander": 10 pairs from anywhere in the country.
 const isDone = (T, s) => S.t[T.id].done[s] !== undefined;
 const starsAt = (T, s) => S.t[T.id].stars[s] || 0;
-// Next stop opens with ★★★ on the previous one, or after watching a rewarded video
+// Next stop opens with ★★★ on the previous one
 const unlocked = (T, s) => s === 0 || isDone(T, s) || (isDone(T, s - 1) && (starsAt(T, s - 1) >= 3 || !!(S.t[T.id].adUnlock || {})[s]));
 const stopsDone = T => Array.from({ length: NS }, (_, s) => s).filter(s => isDone(T, s)).length;
 const nextStopOf = T => { for (let s = 0; s < NS; s++) if (!isDone(T, s)) return s; return NS; };
@@ -1317,7 +1325,7 @@ function openMap(ti) {
     const needStars = !open && s < NS && s > 0 && isDone(T, s - 1);
     const inProg = cur && cur.stop === s && validCur(cur, s);
     const pairs = s === NS ? WANDER_PAIRS : STOP_PAIRS[s];
-    const sub = needStars ? `Needs ★★★ on stop ${s} or ${VID_ICON}<span class="sr">watch a video</span>` : !open ? `Locked${ruleTags(s).length && s < NS ? ' · ' + ruleTags(s).join(', ') : ''}` : done ? `<span class="mini-stars" aria-label="${S.t[T.id].stars[s] || 1} of 3 stars">${starRow(S.t[T.id].stars[s] || 1)}</span> ${S.t[T.id].done[s]} pts` : inProg ? `${cur.matched.length} of ${pairs} pairs` : `${pairs} pairs${ruleTags(s).length ? ' · ' + ruleTags(s).join(', ') : ''}`;
+    const sub = needStars ? `Needs ★★★ on stop ${s}` : !open ? `Locked${ruleTags(s).length && s < NS ? ' · ' + ruleTags(s).join(', ') : ''}` : done ? `<span class="mini-stars" aria-label="${S.t[T.id].stars[s] || 1} of 3 stars">${starRow(S.t[T.id].stars[s] || 1)}</span> ${S.t[T.id].done[s]} pts` : inProg ? `${cur.matched.length} of ${pairs} pairs` : `${pairs} pairs${ruleTags(s).length ? ' · ' + ruleTags(s).join(', ') : ''}`;
     const art = s === NS ? T.hero : T.stops[s].keys ? T.stops[s].keys[s === 0 ? 0 : 1] : T.order[T.stops[s].challenge === 'lane' ? 30 : 18];
     const right = pts[s][0] > 50;
     return `<li class="stop ${right ? 'r' : 'l'} ${open ? '' : 'locked'} ${done ? 'done' : ''} ${isHere ? 'here' : ''} ${s === NS ? 'wander' : ''} ${s < NS && T.stops[s].challenge ? 'challenge' : ''} ${needStars ? 'need-stars' : ''}" style="top:${pts[s][1]}px;${right ? `right:${100 - pts[s][0]}%` : `left:${pts[s][0]}%`}">
@@ -1328,7 +1336,7 @@ function openMap(ti) {
   }).join('');
   $('#map-body').innerHTML = `
     <div class="map-title"><h1 lang="${T.lang}">${T.native}</h1><p>${T.country} · ${stopsDone(T)} of ${NS} stops</p></div>
-    <p class="map-blurb hand">${all ? 'Every stop visited. Wander freely, or replay a favorite.' : !unlocked(T, here) ? `Get ★★★ on “${T.stops[here - 1].name}” or watch a short video to unlock the next stop.` : `Next: ${T.stops[here].blurb}.`}</p>
+    <p class="map-blurb hand">${all ? 'Every stop visited. Wander freely, or replay a favorite.' : !unlocked(T, here) ? `Get ★★★ on “${T.stops[here - 1].name}” to unlock the next stop.` : `Next: ${T.stops[here].blurb}.`}</p>
     <div class="trail-wrap" style="height:${top + (n - 1) * H + 70}px">
       <svg class="trail" viewBox="0 0 100 ${top + (n - 1) * H + 70}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>
       <ol class="stops">${nodes}</ol>
@@ -1607,7 +1615,7 @@ function levelDone() {
   const next = s < NS - 1 ? s + 1 : NS, nextOpen = next === NS ? true : unlocked(T, next);
   const title = s === NS ? 'A lovely wander.' : journeyEnd ? `Your ${T.country} journey, complete.` : `${stopName(T, s)}, collected.`;
   const nextLabel = s === NS ? 'Wander again' : !nextOpen ? 'Try again for ★★★' : next === NS ? 'Start a free wander' : `Next stop · ${stopName(T, next)}`;
-  const tip = stars === 3 ? 'A perfect stop.' : stars === 2 ? `For ★★★ and the next stop: ${Math.ceil(P * .8)} challenges right in ${Math.round(P * 1.8)} turns or fewer, without peeking. Or watch a short video to unlock it.` : `For ★★: ${Math.ceil(P * .6)} of ${P} challenges right in ${Math.round(P * 2.4)} turns or fewer. ★★★ unlocks the next stop, or watch a short video.`;
+  const tip = stars === 3 ? 'A perfect stop.' : stars === 2 ? `For ★★★ and the next stop: ${Math.ceil(P * .8)} challenges right in ${Math.round(P * 1.8)} turns or fewer, without peeking.` : `For ★★: ${Math.ceil(P * .6)} of ${P} challenges right in ${Math.round(P * 2.4)} turns or fewer. ★★★ unlocks the next stop.`;
   let rankLine = '';
   if (rankAfter) rankLine = rankBefore && rankAfter < rankBefore ? `You climbed to <b>#${rankAfter}</b> on the leaderboard <span class="up">↑${rankBefore - rankAfter}</span>` : !rankBefore ? `You’re <b>#${rankAfter}</b> on the leaderboard` : `You’re holding <b>#${rankAfter}</b> on the leaderboard`;
   const ov = $('#done');
@@ -1626,14 +1634,13 @@ function levelDone() {
     ${journeyEnd ? `<p class="hand journey-note">Eight stops, thirty-six little stories. Free wander is now open on the map: ten pairs from anywhere in ${cname(T)}, as often as you like.</p>` : ''}
     <p class="list-title">What you collected${keys.some(k => tierOf(k) >= 2) ? ` <span class="rare-count">${keys.filter(k => tierOf(k) >= 2).length} rare find${keys.filter(k => tierOf(k) >= 2).length > 1 ? 's' : ''}!</span>` : ''}</p>
     <ul class="poster-list">${byTier(keys).map(k => plItem(k, T.lang)).join('')}</ul>
-    <div class="done-actions">${!nextOpen && next < NS ? `<button class="btn primary ad-btn" id="ad-next">${VID_ICON} Watch a video to unlock “${stopName(T, next)}”</button>` : ''}<button class="btn ${!nextOpen && next < NS ? 'ghost' : 'primary'}" id="next-level">${nextLabel}</button><button class="btn ghost" id="to-map">Back to the map</button></div>
+    <div class="done-actions"><button class="btn primary" id="next-level">${nextLabel}</button><button class="btn ghost" id="to-map">Back to the map</button></div>
   </div>`;
   ov.hidden = false; requestAnimationFrame(() => ov.classList.add('in'));
   celebrate(stars, g.pts);
   setTimeout(() => coach('stars', '#done .stars', 'Up to 3 stars per stop', { place: 'below', tap: false }), 2760);
   $('#next-level').onclick = () => { closeDone(); startLevel(ti, nextOpen ? next : s, !nextOpen); };
   $('#to-map').onclick = () => { closeDone(); openMap(ti); };
-  if ($('#ad-next')) $('#ad-next').onclick = () => adUnlock(T, next, () => { closeDone(); startLevel(ti, next); });
   if ($('#stamp-line')) $('#stamp-line').onclick = () => { closeDone(); openPassport(() => openMap(ti)); };
   if ($('#rank-line')) $('#rank-line').onclick = () => { closeDone(); openBoard(() => openMap(ti)); };
   if ($('#to-insights')) $('#to-insights').onclick = () => { closeDone(); openInsights(() => openMap(ti)); };
@@ -2427,37 +2434,10 @@ function stampToast() {
   clearTimeout(stampToast.tm); stampToast.tm = setTimeout(() => { t.hidden = true; if (stampQueue.length) setTimeout(stampToast, 300); }, 2600);
 }
 
-// ---------- Rewarded ads (simulated for playtests; swap showRewarded's body for AdMob / H5 Games Ads at launch) ----------
-const VID_ICON = '<svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="4" fill="currentColor"/><path d="M10 8.8v6.4l5.4-3.2z" fill="#fffaf1"/></svg>';
-const AD_SECONDS = 15;
-if (!S.ads || typeof S.ads !== 'object') S.ads = { watched: 0, byPlacement: {} };
-function showRewarded(placement, reward, onReward) {
-  const ov = $('#challenge'); closing = false;
-  let left = AD_SECONDS, done = false;
-  ov.innerHTML = `<div class="note ad-note" role="dialog" aria-modal="true" aria-label="Video ad">
-    <div class="ad-screen"><span class="ad-tag">Ad · test</span><span class="ad-count" id="ad-count">${left}</span><p class="hand">A short video would play here.</p><small>Reward: ${reward}</small></div>
-    <div class="ad-bar"><i id="ad-fill"></i></div>
-    <button class="btn ghost" id="ad-close">Close without reward</button></div>`;
-  ov.hidden = false; requestAnimationFrame(() => ov.classList.add('in'));
-  const finish = granted => { if (done) return; done = true; clearInterval(tm); ov.classList.remove('in'); setTimeout(() => { ov.hidden = true; ov.innerHTML = ''; if (granted) { S.ads.watched++; S.ads.byPlacement[placement] = (S.ads.byPlacement[placement] || 0) + 1; persist(); onReward(); } }, 220); };
-  const tm = setInterval(() => {
-    left--; const c = $('#ad-count'); if (c) c.textContent = Math.max(0, left);
-    const f = $('#ad-fill'); if (f) f.style.width = ((AD_SECONDS - left) / AD_SECONDS * 100) + '%';
-    if (left <= 0) { clearInterval(tm); const b = $('#ad-close'); if (b) { b.textContent = 'Collect reward'; b.classList.remove('ghost'); b.classList.add('primary'); b.onclick = () => finish(true); } }
-  }, 1000);
-  $('#ad-close').onclick = () => finish(false);
-}
-function adUnlock(T2, s, after) {
-  showRewarded('unlock', `unlock “${T2.stops[s].name}”`, () => {
-    S.t[T2.id].adUnlock = S.t[T2.id].adUnlock || {}; S.t[T2.id].adUnlock[s] = Date.now(); persist();
-    sfx.coin(); after && after();
-  });
-}
 function unlockSheet(T2, s) {
   const prev = T2.stops[s - 1].name, ti = THEMES.indexOf(T2);
-  sheet(`<h2>Unlock “${T2.stops[s].name}”</h2><p>Get <b>★★★</b> on “${prev}” to unlock the next stop, or watch a short video to open it now.</p>
-    <button class="btn primary" id="un-ad">${VID_ICON} Watch a video to unlock</button><button class="btn ghost" id="un-replay">Replay “${prev}” for ★★★</button>`);
-  $('#un-ad').onclick = () => { closeSheet(); setTimeout(() => adUnlock(T2, s, () => openMap(ti)), 230); };
+  sheet(`<h2>Unlock “${T2.stops[s].name}”</h2><p>Get <b>★★★</b> on “${prev}” to unlock the next stop.</p>
+    <button class="btn primary" id="un-replay">Replay “${prev}” for ★★★</button>`);
   $('#un-replay').onclick = () => { closeSheet(); setTimeout(() => startLevel(ti, s - 1, true), 230); };
 }
 
@@ -2516,7 +2496,7 @@ function renderBoard() {
   const body = $('#board-body'); if (!body) return;
   if (boardState === 'loading') { body.innerHTML = `<p class="board-msg hand">Gathering the scores…</p>`; return; }
   if (boardState === 'off') {
-    body.innerHTML = `<div class="board-msg"><p class="hand">The shared leaderboard isn’t available here.</p><p>It works when this game is opened as a published artifact on claude.ai while signed in. Your own score is still saved: <b>${S.score}</b> points, ${myStops()} of ${THEMES.length * NS} stops.</p></div>`;
+    body.innerHTML = `<div class="board-msg"><p class="hand">Your score: ${S.score} points</p><p>${myStops()} of ${THEMES.length * NS} stops visited. Your score is saved on this device.</p></div>`;
     return;
   }
   const rows = board.slice().sort((a, b) => b.score - a.score);
